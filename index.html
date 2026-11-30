@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>西沙家居資訊版</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    background-color: #FFFFFF;
+    color: #000000;
+    font-family: "PingFang HK", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif;
+    overflow: hidden;
+  }
+
+  /* 貼合 iReader Light 2 橫向 1024x758 */
+  .page {
+    width: 100%;
+    height: 100%;
+    padding: 10px 18px 8px 18px;
+    display: table;
+    table-layout: fixed;
+  }
+  .row-header { display: table-row; height: 108px; }
+  .row-warn   { display: table-row; height: auto; }
+  .row-main   { display: table-row; height: 100%; }
+  .row-footer { display: table-row; height: 34px; }
+
+  .cell-block {
+    display: table-cell;
+    vertical-align: top;
+  }
+
+  /* 頂部：時間日期 + 西貢實時天氣 */
+  .header-table {
+    width: 100%;
+    border-bottom: 3px solid #000000;
+    padding-bottom: 8px;
+    display: table;
+    table-layout: fixed;
+  }
+  .header-left {
+    display: table-cell;
+    vertical-align: bottom;
+    width: 56%;
+  }
+  .header-right {
+    display: table-cell;
+    vertical-align: bottom;
+    text-align: right;
+    width: 44%;
+  }
+  .clock-time {
+    font-size: 72px;
+    font-weight: 900;
+    line-height: 0.92;
+    letter-spacing: -2px;
+  }
+  .clock-date {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+  .weather-temp {
+    font-size: 62px;
+    font-weight: 900;
+    line-height: 0.95;
+  }
+  .weather-meta {
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 4px;
+  }
+
+  /* 天氣警告反白橫額 */
+  .warn-box {
+    display: none;
+    background-color: #000000;
+    color: #FFFFFF;
+    font-size: 20px;
+    font-weight: 700;
+    padding: 5px 12px;
+    margin-top: 6px;
+    line-height: 1.25;
+  }
+
+  /* 雙向巴士列表（共 10 行，緊湊一頁睇晒） */
+  .eta-wrap {
+    padding-top: 6px;
+  }
+  .eta-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .eta-table tr {
+    border-bottom: 1px solid #000000;
+  }
+  .eta-table tr:last-child {
+    border-bottom: none;
+  }
+  .eta-table td {
+    padding: 5px 4px;
+    vertical-align: middle;
+  }
+
+  .col-badge { width: 15%; }
+  .col-dest  { width: 39%; }
+  .col-times { width: 46%; text-align: right; }
+
+  .badge {
+    display: inline-block;
+    min-width: 108px;
+    text-align: center;
+    padding: 3px 6px;
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.05;
+    border: 2px solid #000000;
+  }
+  .badge-kmb {
+    background-color: #000000;
+    color: #FFFFFF;
+  }
+  .badge-ctb {
+    background-color: #FFFFFF;
+    color: #000000;
+  }
+  .badge-tag {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+  }
+
+  .dest-title {
+    font-size: 21px;
+    font-weight: 900;
+    line-height: 1.12;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dest-stop {
+    font-size: 15px;
+    font-weight: 700;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .eta-slot {
+    display: inline-block;
+    min-width: 102px;
+    text-align: right;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .eta-min-main {
+    font-size: 32px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .eta-min-sub {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .eta-unit {
+    font-size: 15px;
+    font-weight: 700;
+    margin-left: 1px;
+  }
+  .eta-rmk {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 1px;
+  }
+  .eta-empty {
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  /* 底部狀態列 */
+  .footer-bar {
+    border-top: 2px solid #000000;
+    padding-top: 5px;
+    width: 100%;
+    display: table;
+    table-layout: fixed;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .footer-left {
+    display: table-cell;
+    vertical-align: middle;
+  }
+  .footer-right {
+    display: table-cell;
+    vertical-align: middle;
+    text-align: right;
+  }
+  .btn {
+    display: inline-block;
+    border: 2px solid #000000;
+    background: #FFFFFF;
+    color: #000000;
+    font-size: 15px;
+    font-weight: 700;
+    padding: 1px 10px;
+    margin-left: 6px;
+    cursor: pointer;
+  }
+
+  #ghost-mask {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: #000000;
+    z-index: 9999;
+  }
+</style>
+</head>
+<body>
+
+<div id="ghost-mask"></div>
+
+<div class="page">
+  <!-- 1. 頂部：時間日期 + 西貢實時天氣 -->
+  <div class="row-header">
+    <div class="cell-block">
+      <div class="header-table">
+        <div class="header-left">
+          <div id="clock-time" class="clock-time">--:--</div>
+          <div id="clock-date" class="clock-date">載入中...</div>
+        </div>
+        <div class="header-right">
+          <div id="weather-temp" class="weather-temp">--°C</div>
+          <div id="weather-meta" class="weather-meta">西貢天氣載入中...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. 天氣警告 -->
+  <div class="row-warn">
+    <div class="cell-block">
+      <div id="warn-box" class="warn-box"></div>
+    </div>
+  </div>
+
+  <!-- 3. 西沙雙向巴士到站時間 -->
+  <div class="row-main">
+    <div class="cell-block eta-wrap">
+      <table class="eta-table">
+        <tbody id="eta-list"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 4. 底部狀態列 -->
+  <div class="row-footer">
+    <div class="cell-block">
+      <div class="footer-bar">
+        <div class="footer-left" id="status-text">準備就緒</div>
+        <div class="footer-right">
+          <span class="btn" onclick="clearGhosting()">清殘影</span>
+          <span class="btn" onclick="refreshAll()">立即刷新</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+ *  西沙（泥涌／西澳）雙向路線設定
+ *  keywords: 用於自動比對官方站名（包含「泥涌」或「西澳」）
+ *  preferOutward: true 表示出市區／北行方向，false 表示入西沙／西貢方向
+ * ========================================================= */
+var CONFIG = {
+  weatherDistrict: '西貢',
+
+  etaIntervalMs: 60 * 1000,          // 到站時間：每 60 秒
+  weatherIntervalMs: 10 * 60 * 1000, // 天氣與警告：每 10 分鐘
+  ghostIntervalMs: 30 * 60 * 1000,   // 自動閃黑清殘影：每 30 分鐘
+
+  routes: [
+    // 1. 九巴 99
+    { type: 'KMB', route: '99', serviceType: '1', bound: 'O', label: '往 恆安／烏溪沙', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: true, stopId: '' },
+    { type: 'KMB', route: '99', serviceType: '1', bound: 'I', label: '往 西貢', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+
+    // 2. 九巴 299X
+    { type: 'KMB', route: '299X', serviceType: '1', bound: 'O', label: '往 沙田市中心', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: true, stopId: '' },
+    { type: 'KMB', route: '299X', serviceType: '1', bound: 'I', label: '往 西貢', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+
+    // 3. 城巴 580
+    { type: 'CTB', route: '580', dir: 'O', label: '往 沙田市中心', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '580', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+
+    // 4. 城巴 581
+    { type: 'CTB', route: '581', dir: 'O', label: '往 馬鞍山／烏溪沙站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: false, stopId: '' },
+
+    // 5. 城巴 582
+    { type: 'CTB', route: '582', dir: 'O', label: '往 白石角／大學站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌／西澳', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' }
+  ]
+};
+
+/* =========================================================
+ *  基礎工具（ES5 相容舊版 WebView）
+ * ========================================================= */
+function pad2(n) {
+  return n < 10 ? '0' + n : '' + n;
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function parseIsoTime(isoStr) {
+  if (!isoStr) return NaN;
+  var m = isoStr.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?([+-])(\d{2}):(\d{2})$/);
+  if (!m) {
+    return Date.parse(isoStr);
+  }
+  var year = parseInt(m[1], 10);
+  var month = parseInt(m[2], 10) - 1;
+  var day = parseInt(m[3], 10);
+  var hour = parseInt(m[4], 10);
+  var min = parseInt(m[5], 10);
+  var sec = parseInt(m[6], 10);
+  var sign = m[7] === '+' ? 1 : -1;
+  var tzMin = parseInt(m[8], 10) * 60 + parseInt(m[9], 10);
+  return Date.UTC(year, month, day, hour, min, sec) - (sign * tzMin * 60 * 1000);
+}
+
+function httpGetJson(url, onSuccess, onError) {
+  var xhr = new XMLHttpRequest();
+  xhr.open('GET', url, true);
+  xhr.timeout = 12000;
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState === 4) {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          onSuccess(JSON.parse(xhr.responseText));
+        } catch (e) {
+          if (onError) onError('JSON解析失敗');
+        }
+      } else {
+        if (onError) onError('HTTP ' + xhr.status);
+      }
+    }
+  };
+  xhr.ontimeout = function () {
+    if (onError) onError('連線逾時');
+  };
+  xhr.onerror = function () {
+    if (onError) onError('網絡錯誤');
+  };
+  try {
+    xhr.send();
+  } catch (e) {
+    if (onError) onError('無法發送');
+  }
+}
+
+/* =========================================================
+ *  1. 時鐘與日期
+ * ========================================================= */
+var lastClockText = '';
+var WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+function updateClock() {
+  var now = new Date();
+  var timeStr = pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+  if (timeStr !== lastClockText) {
+    lastClockText = timeStr;
+    document.getElementById('clock-time').innerHTML = timeStr;
+    var dateStr = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + WEEKDAYS[now.getDay()];
+    document.getElementById('clock-date').innerHTML = dateStr;
+  }
+}
+
+/* =========================================================
+ *  2. 香港天文台實時天氣與警告（鎖定西貢，後備香港天文台）
+ * ========================================================= */
+function updateWeather() {
+  var urlCurrent = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc';
+  httpGetJson(urlCurrent, function (json) {
+    var tempVal = '--';
+    var placeUsed = CONFIG.weatherDistrict;
+    var i, item;
+
+    if (json && json.temperature && json.temperature.data) {
+      var temps = json.temperature.data;
+      var fallbackTemp = null;
+      for (i = 0; i < temps.length; i++) {
+        item = temps[i];
+        if (item.place === CONFIG.weatherDistrict) {
+          tempVal = item.value;
+          placeUsed = item.place;
+          break;
+        }
+        if (item.place === '香港天文台') {
+          fallbackTemp = item.value;
+        }
+      }
+      if (tempVal === '--' && fallbackTemp !== null) {
+        tempVal = fallbackTemp;
+        placeUsed = '香港天文台';
+      }
+    }
+
+    var humVal = '--';
+    if (json && json.humidity && json.humidity.data && json.humidity.data.length > 0) {
+      humVal = json.humidity.data[0].value;
+    }
+
+    document.getElementById('weather-temp').innerHTML = tempVal + '°C';
+    document.getElementById('weather-meta').innerHTML = escapeHtml(placeUsed) + ' ｜ 濕度 ' + humVal + '%';
+  }, function () {
+    document.getElementById('weather-meta').innerHTML = '天氣暫時無法更新';
+  });
+
+  var urlWarn = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=warnsum&lang=tc';
+  httpGetJson(urlWarn, function (json) {
+    var box = document.getElementById('warn-box');
+    var names = [];
+    if (json) {
+      for (var key in json) {
+        if (json.hasOwnProperty(key) && json[key] && json[key].name) {
+          var w = json[key];
+          names.push(w.type && w.type !== w.name ? (w.type + '（' + w.name + '）') : w.name);
+        }
+      }
+    }
+    if (names.length > 0) {
+      box.innerHTML = '▲ 生效警告：' + escapeHtml(names.join('  ／  '));
+      box.style.display = 'block';
+    } else {
+      box.innerHTML = '';
+      box.style.display = 'none';
+    }
+  });
+}
+
+/* =========================================================
+ *  3. 自動匹配官方車站編號並讀取實時到站時間
+ * ========================================================= */
+var kmbStopNameCache = {};
+var ctbStopNameCache = {};
+
+function matchStopByKeywords(orderedStops, keywords, preferOutward) {
+  var k, s, i;
+  // 按優先順序比對關鍵字（「泥涌」或「西澳」）
+  for (k = 0; k < keywords.length; k++) {
+    var kw = keywords[k];
+    var matches = [];
+    for (i = 0; i < orderedStops.length; i++) {
+      s = orderedStops[i];
+      if (s.name && s.name.indexOf(kw) !== -1) {
+        matches.push(s);
+      }
+    }
+    if (matches.length > 0) {
+      // 同一方向若有多個相近站名，出市區取較後站、入西沙取較前站
+      return preferOutward ? matches[matches.length - 1] : matches[0];
+    }
+  }
+  return null;
+}
+
+function resolveKmbStop(index, callback) {
+  var r = CONFIG.routes[index];
+  if (r.stopId) {
+    callback();
+    return;
+  }
+
+  var rsUrl = 'https://data.etabus.gov.hk/v1/transport/kmb/route-stop/' + encodeURIComponent(r.route) + '/' + (r.bound === 'I' ? 'inbound' : 'outbound') + '/' + (r.serviceType || '1');
+  httpGetJson(rsUrl, function (rsJson) {
+    var list = (rsJson && rsJson.data) ? rsJson.data : [];
+    if (list.length === 0) {
+      callback();
+      return;
+    }
+
+    // 取得全部九巴站名（快取）
+    var fetchStops = function (stopMap) {
+      var ordered = [];
+      for (var i = 0; i < list.length; i++) {
+        var sid = list[i].stop;
+        ordered.push({
+          stopId: sid,
+          seq: list[i].seq,
+          name: stopMap[sid] || sid
+        });
+      }
+      var picked = matchStopByKeywords(ordered, r.keywords || ['泥涌', '西澳'], r.preferOutward);
+      if (picked) {
+        r.stopId = picked.stopId;
+        r.stopName = picked.name;
+        updateRouteStopLabel(index, picked.name);
+      }
+      callback();
+    };
+
+    if (kmbStopNameCache._loaded) {
+      fetchStops(kmbStopNameCache);
+    } else {
+      httpGetJson('https://data.etabus.gov.hk/v1/transport/kmb/stop', function (sJson) {
+        var arr = (sJson && sJson.data) ? sJson.data : [];
+        for (var j = 0; j < arr.length; j++) {
+          kmbStopNameCache[arr[j].stop] = arr[j].name_tc;
+        }
+        kmbStopNameCache._loaded = true;
+        fetchStops(kmbStopNameCache);
+      }, function () {
+        callback();
+      });
+    }
+  }, function () {
+    callback();
+  });
+}
+
+function resolveCtbStop(index, callback) {
+  var r = CONFIG.routes[index];
+  if (r.stopId) {
+    callback();
+    return;
+  }
+
+  var dirPath = (r.dir === 'I') ? 'inbound' : 'outbound';
+  var rsUrl = 'https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/' + encodeURIComponent(r.route) + '/' + dirPath;
+  httpGetJson(rsUrl, function (rsJson) {
+    var list = (rsJson && rsJson.data) ? rsJson.data : [];
+    if (list.length === 0) {
+      callback();
+      return;
+    }
+
+    var resolvedCount = 0;
+    var ordered = new Array(list.length);
+
+    function finishOne(pos, sid) {
+      ordered[pos] = {
+        stopId: sid,
+        name: ctbStopNameCache[sid] || sid
+      };
+      resolvedCount++;
+      if (resolvedCount === list.length) {
+        var picked = matchStopByKeywords(ordered, r.keywords || ['泥涌', '西澳'], r.preferOutward);
+        if (picked) {
+          r.stopId = picked.stopId;
+          r.stopName = picked.name;
+          updateRouteStopLabel(index, picked.name);
+        }
+        callback();
+      }
+    }
+
+    for (var i = 0; i < list.length; i++) {
+      (function (pos, sid) {
+        if (ctbStopNameCache[sid]) {
+          finishOne(pos, sid);
+        } else {
+          httpGetJson('https://rt.data.gov.hk/v2/transport/citybus/stop/' + sid, function (sJson) {
+            if (sJson && sJson.data && sJson.data.name_tc) {
+              ctbStopNameCache[sid] = sJson.data.name_tc;
+            }
+            finishOne(pos, sid);
+          }, function () {
+            finishOne(pos, sid);
+          });
+        }
+      })(i, list[i].stop);
+    }
+  }, function () {
+    callback();
+  });
+}
+
+function updateRouteStopLabel(index, stopName) {
+  var el = document.getElementById('stop-label-' + index);
+  if (el && stopName) {
+    el.innerHTML = '站：' + escapeHtml(stopName);
+  }
+}
+
+function initEtaTable() {
+  var tbody = document.getElementById('eta-list');
+  var html = '';
+  for (var i = 0; i < CONFIG.routes.length; i++) {
+    var r = CONFIG.routes[i];
+    var isCtb = r.type === 'CTB';
+    var badgeClass = isCtb ? 'badge badge-ctb' : 'badge badge-kmb';
+    var tagText = isCtb ? '城巴' : '九巴';
+
+    html += '<tr>';
+    html += '  <td class="col-badge">';
+    html += '    <div class="' + badgeClass + '">';
+    html += '      <span class="badge-tag">' + tagText + '</span>' + escapeHtml(r.route);
+    html += '    </div>';
+    html += '  </td>';
+    html += '  <td class="col-dest">';
+    html += '    <div class="dest-title">' + escapeHtml(r.label) + '</div>';
+    html += '    <div class="dest-stop" id="stop-label-' + i + '">站：' + escapeHtml(r.stopName) + '</div>';
+    html += '  </td>';
+    html += '  <td class="col-times" id="eta-row-' + i + '"><span class="eta-empty">讀取中...</span></td>';
+    html += '</tr>';
+  }
+  tbody.innerHTML = html;
+}
+
+function renderEtaRow(index, arrivals, emptyText) {
+  var cell = document.getElementById('eta-row-' + index);
+  if (!cell) return;
+
+  if (!arrivals || arrivals.length === 0) {
+    cell.innerHTML = '<span class="eta-empty">' + escapeHtml(emptyText || '暫無班次') + '</span>';
+    return;
+  }
+
+  var html = '';
+  var maxShow = arrivals.length > 3 ? 3 : arrivals.length;
+  for (var i = 0; i < maxShow; i++) {
+    var a = arrivals[i];
+    var minClass = (i === 0) ? 'eta-min-main' : 'eta-min-sub';
+    var minHtml = (a.mins <= 0)
+      ? '<span class="' + minClass + '">即將</span>'
+      : '<span class="' + minClass + '">' + a.mins + '</span><span class="eta-unit">分</span>';
+    var rmkHtml = a.rmk ? '<span class="eta-rmk">' + escapeHtml(a.rmk) + '</span>' : '<span class="eta-rmk">&nbsp;</span>';
+    html += '<div class="eta-slot">' + minHtml + rmkHtml + '</div>';
+  }
+  cell.innerHTML = html;
+}
+
+function queryEtaNow(index) {
+  var r = CONFIG.routes[index];
+  if (!r.stopId) {
+    renderEtaRow(index, [], '未搵到站點');
+    return;
+  }
+
+  var url = (r.type === 'CTB')
+    ? ('https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/' + r.stopId + '/' + encodeURIComponent(r.route))
+    : ('https://data.etabus.gov.hk/v1/transport/kmb/eta/' + r.stopId + '/' + encodeURIComponent(r.route) + '/' + (r.serviceType || '1'));
+
+  httpGetJson(url, function (json) {
+    var list = (json && json.data) ? json.data : [];
+    var nowMs = new Date().getTime();
+    var arrivals = [];
+    var fallbackRmk = '';
+    var targetDir = r.dir || r.bound;
+
+    for (var i = 0; i < list.length; i++) {
+      var item = list[i];
+      if (targetDir && item.dir && item.dir !== targetDir) continue;
+      if (!item.eta) {
+        if (item.rmk_tc && !fallbackRmk) fallbackRmk = item.rmk_tc;
+        continue;
+      }
+      var etaMs = parseIsoTime(item.eta);
+      if (isNaN(etaMs)) continue;
+      var mins = Math.floor((etaMs - nowMs) / 60000);
+      if (mins < -1) continue;
+      var rmk = item.rmk_tc || '';
+      if (rmk === '原定班次') rmk = '預定';
+      arrivals.push({ mins: mins, rmk: rmk });
+    }
+    renderEtaRow(index, arrivals, fallbackRmk || '暫無班次');
+  }, function (err) {
+    renderEtaRow(index, [], '讀取失敗（' + err + '）');
+  });
+}
+
+function fetchRouteEta(index) {
+  var r = CONFIG.routes[index];
+  if (r.stopId) {
+    queryEtaNow(index);
+  } else if (r.type === 'CTB') {
+    resolveCtbStop(index, function () { queryEtaNow(index); });
+  } else {
+    resolveKmbStop(index, function () { queryEtaNow(index); });
+  }
+}
+
+function updateAllEta() {
+  for (var i = 0; i < CONFIG.routes.length; i++) {
+    fetchRouteEta(i);
+  }
+  var now = new Date();
+  document.getElementById('status-text').innerHTML = '西貢站點實時更新：' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+}
+
+/* =========================================================
+ *  4. 墨水屏清殘影 + 啟動排程
+ * ========================================================= */
+function clearGhosting() {
+  var mask = document.getElementById('ghost-mask');
+  mask.style.display = 'block';
+  setTimeout(function () {
+    mask.style.display = 'none';
+  }, 450);
+}
+
+function refreshAll() {
+  updateClock();
+  updateWeather();
+  updateAllEta();
+}
+
+initEtaTable();
+refreshAll();
+
+setInterval(updateClock, 15 * 1000);
+setInterval(updateAllEta, CONFIG.etaIntervalMs);
+setInterval(updateWeather, CONFIG.weatherIntervalMs);
+if (CONFIG.ghostIntervalMs > 0) {
+  setInterval(clearGhosting, CONFIG.ghostIntervalMs);
+}
+</script>
+</body>
+</html>
