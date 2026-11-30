@@ -301,8 +301,6 @@
 <script>
 /* =========================================================
  *  西沙雙向路線設定
- *  - 出沙田／馬鞍山／烏溪沙／大學站方向：統一鎖定「西澳」站
- *  - 入西貢／西沙灣方向：統一鎖定「泥涌」站
  * ========================================================= */
 var CONFIG = {
   weatherDistrict: '西貢',
@@ -312,25 +310,25 @@ var CONFIG = {
   ghostIntervalMs: 30 * 60 * 1000,   // 自動閃黑清殘影：每 30 分鐘
 
   routes: [
-    // 1. 九巴 99（修正去回程方向：I=往恆安，O=往西貢）
+    // 1. 九巴 99
     { type: 'KMB', route: '99', serviceType: '1', bound: 'I', label: '往 恆安／烏溪沙', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
     { type: 'KMB', route: '99', serviceType: '1', bound: 'O', label: '往 西貢', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
 
-    // 2. 九巴 299X（修正去回程方向：I=往沙田市中心，O=往西貢）
+    // 2. 九巴 299X
     { type: 'KMB', route: '299X', serviceType: '1', bound: 'I', label: '往 沙田市中心', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
     { type: 'KMB', route: '299X', serviceType: '1', bound: 'O', label: '往 西貢', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
 
     // 3. 城巴 580
-    { type: 'CTB', route: '580', dir: 'O', label: '往 沙田市中心', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '580', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
+    { type: 'CTB', route: '580', dir: 'O', label: '往 沙田市中心', stopName: '西澳', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '580', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌', '西澳'], preferOutward: false, stopId: '' },
 
     // 4. 城巴 581
-    { type: 'CTB', route: '581', dir: 'O', label: '往 馬鞍山／烏溪沙站', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
+    { type: 'CTB', route: '581', dir: 'O', label: '往 馬鞍山／烏溪沙站', stopName: '西澳', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌', '西澳'], preferOutward: false, stopId: '' },
 
-    // 5. 城巴 582
-    { type: 'CTB', route: '582', dir: 'O', label: '往 白石角／大學站', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' }
+    // 5. 城巴 582（白石角／大學站 <-> 西沙灣，自動雙向匹配站點並防止方向漏空）
+    { type: 'CTB', route: '582', dir: 'O', label: '往 白石角／大學站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '', tryBothDirs: true },
+    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: false, stopId: '', tryBothDirs: true }
   ]
 };
 
@@ -558,19 +556,13 @@ function resolveKmbStop(index, callback) {
   });
 }
 
-function resolveCtbStop(index, callback) {
-  var r = CONFIG.routes[index];
-  if (r.stopId) {
-    callback();
-    return;
-  }
-
-  var dirPath = (r.dir === 'I') ? 'inbound' : 'outbound';
-  var rsUrl = 'https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/' + encodeURIComponent(r.route) + '/' + dirPath;
+function fetchCtbRouteStopsByDir(routeNo, dirCode, done) {
+  var dirPath = (dirCode === 'I') ? 'inbound' : 'outbound';
+  var rsUrl = 'https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/' + encodeURIComponent(routeNo) + '/' + dirPath;
   httpGetJson(rsUrl, function (rsJson) {
     var list = (rsJson && rsJson.data) ? rsJson.data : [];
     if (list.length === 0) {
-      callback();
+      done([]);
       return;
     }
 
@@ -580,17 +572,12 @@ function resolveCtbStop(index, callback) {
     function finishOne(pos, sid) {
       ordered[pos] = {
         stopId: sid,
+        dir: dirCode,
         name: ctbStopNameCache[sid] || sid
       };
       resolvedCount++;
       if (resolvedCount === list.length) {
-        var picked = matchStopByKeywords(ordered, r.keywords, r.preferOutward);
-        if (picked) {
-          r.stopId = picked.stopId;
-          r.stopName = picked.name;
-          updateRouteStopLabel(index, picked.name);
-        }
-        callback();
+        done(ordered);
       }
     }
 
@@ -611,7 +598,44 @@ function resolveCtbStop(index, callback) {
       })(i, list[i].stop);
     }
   }, function () {
+    done([]);
+  });
+}
+
+function resolveCtbStop(index, callback) {
+  var r = CONFIG.routes[index];
+  if (r.stopId) {
     callback();
+    return;
+  }
+
+  var primaryDir = r.dir || 'O';
+  fetchCtbRouteStopsByDir(r.route, primaryDir, function (ordered) {
+    var picked = matchStopByKeywords(ordered, r.keywords, r.preferOutward);
+    if (picked) {
+      r.stopId = picked.stopId;
+      r.stopName = picked.name;
+      updateRouteStopLabel(index, picked.name);
+      callback();
+      return;
+    }
+
+    // 若指定方向搵唔到站，自動試埋另一方向（例如 582 總站定義相反）
+    if (r.tryBothDirs) {
+      var altDir = (primaryDir === 'O') ? 'I' : 'O';
+      fetchCtbRouteStopsByDir(r.route, altDir, function (altOrdered) {
+        var altPicked = matchStopByKeywords(altOrdered, r.keywords, r.preferOutward);
+        if (altPicked) {
+          r.dir = altDir;
+          r.stopId = altPicked.stopId;
+          r.stopName = altPicked.name;
+          updateRouteStopLabel(index, altPicked.name);
+        }
+        callback();
+      });
+    } else {
+      callback();
+    }
   });
 }
 
@@ -693,14 +717,16 @@ function queryEtaNow(index) {
     var list = (json && json.data) ? json.data : [];
     var nowMs = new Date().getTime();
     var arrivals = [];
+    var allDirArrivals = [];
     var fallbackRmk = '';
     var targetDir = r.dir || r.bound;
 
     for (var i = 0; i < list.length; i++) {
       var item = list[i];
-      if (targetDir && item.dir && item.dir !== targetDir) continue;
       if (!item.eta) {
-        if (item.rmk_tc && !fallbackRmk) fallbackRmk = item.rmk_tc;
+        if ((!targetDir || item.dir === targetDir) && item.rmk_tc && !fallbackRmk) {
+          fallbackRmk = item.rmk_tc;
+        }
         continue;
       }
       var etaMs = parseIsoTime(item.eta);
@@ -709,12 +735,21 @@ function queryEtaNow(index) {
       if (mins < -1) continue;
       var rmk = item.rmk_tc || '';
       if (rmk === '原定班次') rmk = '預定';
-      arrivals.push({
+      var obj = {
         mins: mins,
         rmk: rmk,
         etaMs: etaMs,
         etaClock: formatClockHHMM(etaMs)
-      });
+      };
+      allDirArrivals.push(obj);
+      if (!targetDir || !item.dir || item.dir === targetDir) {
+        arrivals.push(obj);
+      }
+    }
+
+    // 城巴單向分站若 dir 標記相反，自動採用該站有數據的方向
+    if (arrivals.length === 0 && r.tryBothDirs && allDirArrivals.length > 0) {
+      arrivals = allDirArrivals;
     }
 
     arrivals.sort(function (a, b) {
