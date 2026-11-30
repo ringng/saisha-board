@@ -300,7 +300,9 @@
 
 <script>
 /* =========================================================
- *  西沙（泥涌／西澳）雙向路線設定
+ *  西沙雙向路線設定
+ *  - 出沙田／馬鞍山／烏溪沙／大學站方向：統一鎖定「西澳」站
+ *  - 入西貢／西沙灣方向：統一鎖定「泥涌」站
  * ========================================================= */
 var CONFIG = {
   weatherDistrict: '西貢',
@@ -310,25 +312,25 @@ var CONFIG = {
   ghostIntervalMs: 30 * 60 * 1000,   // 自動閃黑清殘影：每 30 分鐘
 
   routes: [
-    // 1. 九巴 99
-    { type: 'KMB', route: '99', serviceType: '1', bound: 'O', label: '往 恆安／烏溪沙', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: true, stopId: '' },
-    { type: 'KMB', route: '99', serviceType: '1', bound: 'I', label: '往 西貢', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+    // 1. 九巴 99（修正去回程方向：I=往恆安，O=往西貢）
+    { type: 'KMB', route: '99', serviceType: '1', bound: 'I', label: '往 恆安／烏溪沙', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
+    { type: 'KMB', route: '99', serviceType: '1', bound: 'O', label: '往 西貢', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
 
-    // 2. 九巴 299X
-    { type: 'KMB', route: '299X', serviceType: '1', bound: 'O', label: '往 沙田市中心', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: true, stopId: '' },
-    { type: 'KMB', route: '299X', serviceType: '1', bound: 'I', label: '往 西貢', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+    // 2. 九巴 299X（修正去回程方向：I=往沙田市中心，O=往西貢）
+    { type: 'KMB', route: '299X', serviceType: '1', bound: 'I', label: '往 沙田市中心', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
+    { type: 'KMB', route: '299X', serviceType: '1', bound: 'O', label: '往 西貢', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
 
     // 3. 城巴 580
-    { type: 'CTB', route: '580', dir: 'O', label: '往 沙田市中心', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '580', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+    { type: 'CTB', route: '580', dir: 'O', label: '往 沙田市中心', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '580', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
 
     // 4. 城巴 581
-    { type: 'CTB', route: '581', dir: 'O', label: '往 馬鞍山／烏溪沙站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
+    { type: 'CTB', route: '581', dir: 'O', label: '往 馬鞍山／烏溪沙站', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' },
 
     // 5. 城巴 582
-    { type: 'CTB', route: '582', dir: 'O', label: '往 白石角／大學站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' }
+    { type: 'CTB', route: '582', dir: 'O', label: '往 白石角／大學站', stopName: '西澳', keywords: ['西澳'], preferOutward: true, stopId: '' },
+    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌', keywords: ['泥涌'], preferOutward: false, stopId: '' }
   ]
 };
 
@@ -528,7 +530,7 @@ function resolveKmbStop(index, callback) {
           name: stopMap[sid] || sid
         });
       }
-      var picked = matchStopByKeywords(ordered, r.keywords || ['泥涌', '西澳'], r.preferOutward);
+      var picked = matchStopByKeywords(ordered, r.keywords, r.preferOutward);
       if (picked) {
         r.stopId = picked.stopId;
         r.stopName = picked.name;
@@ -582,7 +584,7 @@ function resolveCtbStop(index, callback) {
       };
       resolvedCount++;
       if (resolvedCount === list.length) {
-        var picked = matchStopByKeywords(ordered, r.keywords || ['泥涌', '西澳'], r.preferOutward);
+        var picked = matchStopByKeywords(ordered, r.keywords, r.preferOutward);
         if (picked) {
           r.stopId = picked.stopId;
           r.stopName = picked.name;
