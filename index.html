@@ -110,9 +110,10 @@
     vertical-align: middle;
   }
 
-  .col-badge { width: 15%; }
-  .col-dest  { width: 39%; }
-  .col-times { width: 46%; text-align: right; }
+  .col-badge { width: 14%; }
+  .col-dest  { width: 29%; }
+  .col-exact { width: 17%; text-align: center; }
+  .col-times { width: 40%; text-align: right; }
 
   .badge {
     display: inline-block;
@@ -154,6 +155,20 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  /* 中間欄：最近一班車實際到站時間（HH:MM） */
+  .exact-time {
+    font-size: 30px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.5px;
+  }
+  .exact-sub {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    margin-top: 2px;
   }
 
   .eta-slot {
@@ -286,8 +301,6 @@
 <script>
 /* =========================================================
  *  西沙（泥涌／西澳）雙向路線設定
- *  keywords: 用於自動比對官方站名（包含「泥涌」或「西澳」）
- *  preferOutward: true 表示出市區／北行方向，false 表示入西沙／西貢方向
  * ========================================================= */
 var CONFIG = {
   weatherDistrict: '西貢',
@@ -311,11 +324,11 @@ var CONFIG = {
 
     // 4. 城巴 581
     { type: 'CTB', route: '581', dir: 'O', label: '往 馬鞍山／烏溪沙站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌／西澳', keywords: ['泥涌', '西澳'], preferOutward: false, stopId: '' },
+    { type: 'CTB', route: '581', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' },
 
     // 5. 城巴 582
     { type: 'CTB', route: '582', dir: 'O', label: '往 白石角／大學站', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: true, stopId: '' },
-    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '泥涌／西澳', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' }
+    { type: 'CTB', route: '582', dir: 'I', label: '往 西沙灣／GO PARK', stopName: '西澳／泥涌', keywords: ['西澳', '泥涌'], preferOutward: false, stopId: '' }
   ]
 };
 
@@ -332,6 +345,11 @@ function escapeHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
+}
+
+function formatClockHHMM(ms) {
+  var d = new Date(ms);
+  return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
 
 function parseIsoTime(isoStr) {
@@ -399,7 +417,7 @@ function updateClock() {
 }
 
 /* =========================================================
- *  2. 香港天文台實時天氣與警告（鎖定西貢，後備香港天文台）
+ *  2. 香港天文台實時天氣與警告
  * ========================================================= */
 function updateWeather() {
   var urlCurrent = 'https://data.weather.gov.hk/weatherAPI/opendata/weather.php?dataType=rhrread&lang=tc';
@@ -469,7 +487,6 @@ var ctbStopNameCache = {};
 
 function matchStopByKeywords(orderedStops, keywords, preferOutward) {
   var k, s, i;
-  // 按優先順序比對關鍵字（「泥涌」或「西澳」）
   for (k = 0; k < keywords.length; k++) {
     var kw = keywords[k];
     var matches = [];
@@ -480,7 +497,6 @@ function matchStopByKeywords(orderedStops, keywords, preferOutward) {
       }
     }
     if (matches.length > 0) {
-      // 同一方向若有多個相近站名，出市區取較後站、入西沙取較前站
       return preferOutward ? matches[matches.length - 1] : matches[0];
     }
   }
@@ -502,7 +518,6 @@ function resolveKmbStop(index, callback) {
       return;
     }
 
-    // 取得全部九巴站名（快取）
     var fetchStops = function (stopMap) {
       var ordered = [];
       for (var i = 0; i < list.length; i++) {
@@ -624,6 +639,7 @@ function initEtaTable() {
     html += '    <div class="dest-title">' + escapeHtml(r.label) + '</div>';
     html += '    <div class="dest-stop" id="stop-label-' + i + '">站：' + escapeHtml(r.stopName) + '</div>';
     html += '  </td>';
+    html += '  <td class="col-exact" id="eta-exact-' + i + '"></td>';
     html += '  <td class="col-times" id="eta-row-' + i + '"><span class="eta-empty">讀取中...</span></td>';
     html += '</tr>';
   }
@@ -632,11 +648,18 @@ function initEtaTable() {
 
 function renderEtaRow(index, arrivals, emptyText) {
   var cell = document.getElementById('eta-row-' + index);
+  var exactCell = document.getElementById('eta-exact-' + index);
   if (!cell) return;
 
   if (!arrivals || arrivals.length === 0) {
+    if (exactCell) exactCell.innerHTML = '<span class="eta-empty">--:--</span>';
     cell.innerHTML = '<span class="eta-empty">' + escapeHtml(emptyText || '暫無班次') + '</span>';
     return;
+  }
+
+  if (exactCell) {
+    var first = arrivals[0];
+    exactCell.innerHTML = '<div class="exact-time">' + escapeHtml(first.etaClock || '--:--') + '</div><span class="exact-sub">頭班到站</span>';
   }
 
   var html = '';
@@ -684,8 +707,18 @@ function queryEtaNow(index) {
       if (mins < -1) continue;
       var rmk = item.rmk_tc || '';
       if (rmk === '原定班次') rmk = '預定';
-      arrivals.push({ mins: mins, rmk: rmk });
+      arrivals.push({
+        mins: mins,
+        rmk: rmk,
+        etaMs: etaMs,
+        etaClock: formatClockHHMM(etaMs)
+      });
     }
+
+    arrivals.sort(function (a, b) {
+      return a.etaMs - b.etaMs;
+    });
+
     renderEtaRow(index, arrivals, fallbackRmk || '暫無班次');
   }, function (err) {
     renderEtaRow(index, [], '讀取失敗（' + err + '）');
